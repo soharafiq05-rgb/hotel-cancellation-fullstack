@@ -1,0 +1,41 @@
+name: Full Stack Docker Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docker-build:
+    name: Build and smoke-test Angular and Flask images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start containers
+        run: docker compose up -d
+
+      - name: Smoke test backend
+        run: |
+          for i in $(seq 1 30); do curl -fs http://localhost:5000/health && break; sleep 3; done
+          curl -f http://localhost:5000/health
+          curl -f -X POST http://localhost:5000/predict -H "Content-Type: application/json" --data-binary @backend/test_payload.json
+
+      - name: Smoke test frontend proxy
+        run: |
+          for i in $(seq 1 40); do curl -fs http://localhost:4200/api/health && break; sleep 5; done
+          curl -f http://localhost:4200/api/health
+
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down
