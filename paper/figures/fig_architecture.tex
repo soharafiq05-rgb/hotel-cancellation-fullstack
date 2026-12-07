@@ -1,0 +1,28 @@
+% Software architecture of the prototype and its CI/CD pipeline.
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  comp/.style={draw=headblue!80, fill=white, rounded corners=2pt, align=center,
+               minimum height=0.9cm, text width=2.5cm, inner sep=2pt},
+  cont/.style={draw=black!50, dashed, rounded corners=4pt, inner sep=7pt},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=black!70},
+  lab/.style={font=\sffamily\tiny, text=black!70, align=center}
+]
+% runtime (Docker Compose)
+\node[comp] (browser) {Browser\\(manager)};
+\node[comp, right=1.0cm of browser] (ng) {Angular 21 form\\port 4200};
+\node[comp, right=1.0cm of ng] (flask) {Flask REST API\\\texttt{/health}, \texttt{/predict}\\port 5000};
+\node[comp, below=0.5cm of flask, text width=3.0cm] (bundle) {model bundle (XGBoost\\+ label encoders)};
+\draw[arr] (browser) -- node[above, lab]{HTTP} (ng);
+\draw[arr] (ng) -- node[above, lab]{proxy \texttt{/api}} (flask);
+\draw[arr] (bundle) -- (flask);
+\node[cont, fit=(ng)(flask)(bundle), label={[font=\sffamily\scriptsize\bfseries, text=black!70]above:Docker Compose (two containers, health-checked)}] (compose) {};
+
+% delivery pipeline
+\node[comp, below=2.9cm of browser] (dev) {Developer\\(VS Code)};
+\node[comp, right=1.0cm of dev] (gh) {GitHub repository};
+\node[comp, right=1.0cm of gh, text width=3.2cm, minimum height=1.25cm] (ci) {GitHub Actions\\(1) pytest + Angular build\\(2) Docker build + smoke test\\(3) deploy static UI};
+\node[comp, below=0.45cm of ci] (pages) {GitHub Pages\\(static form only)};
+\draw[arr] (dev) -- node[above, lab]{git push} (gh);
+\draw[arr] (gh) -- node[above, lab]{on push / PR} (ci);
+\draw[arr] (ci) -- (pages);
+\end{tikzpicture}
